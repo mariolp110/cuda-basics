@@ -1,0 +1,14 @@
+GPU: Tesla T4 (40 SMs, 15.6 GB)
+CSV,kernel,n,cpu_ms,gpu_ms,gb_per_s,ok
+n=    65536  reduce_v1 CPU    0.184 ms | GPU   0.0066 ms (  39.9 GB/s) | OK
+CSV,reduce_v1,65536,0.1845,0.00657,39.92,1
+n=    65536  reduce_v2 CPU    0.184 ms | GPU   0.0049 ms (  53.9 GB/s) | OK
+CSV,reduce_v2,65536,0.1845,0.00486,53.93,1
+n=  1048576  reduce_v1 CPU    3.074 ms | GPU   0.0573 ms (  73.2 GB/s) | OK
+CSV,reduce_v1,1048576,3.0741,0.05729,73.21,1
+n=  1048576  reduce_v2 CPU    3.074 ms | GPU   0.0313 ms ( 133.8 GB/s) | OK
+CSV,reduce_v2,1048576,3.0741,0.03134,133.84,1
+n= 16777216  reduce_v1 CPU   48.768 ms | GPU   0.8732 ms (  76.9 GB/s) | OK
+CSV,reduce_v1,16777216,48.7681,0.87316,76.86,1
+n= 16777216  reduce_v2 CPU   48.768 ms | GPU   0.4573 ms ( 146.7 GB/s) | OK
+CSV,reduce_v2,16777216,48.7681,0.45731,146.75,1

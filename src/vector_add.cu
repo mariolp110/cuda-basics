@@ -1,14 +1,13 @@
-// Day 1-2: vector addition c = a + b.
+// Vector addition c = a + b.
 // Measures the CPU version and, on the GPU, the copies (host->device, device->host) and the kernel separately.
 #include <chrono>
 #include <cmath>
 #include "common.cuh"
 
-// TODO (day 1): each thread adds one element.
-//   1. Compute the global index i from blockIdx.x, blockDim.x and threadIdx.x.
-//   2. If i < n, write c[i] = a[i] + b[i]  (the check matters: the last block may have extra threads).
+// Each thread adds one element. The check matters: the last block may have extra threads.
 __global__ void vector_add(const float* a, const float* b, float* c, int n) {
-    // write your code here
+    int i = blockDim.x * blockIdx.x + threadIdx.x;
+    if (i < n) c[i] = a[i] + b[i];
 }
 
 int main() {

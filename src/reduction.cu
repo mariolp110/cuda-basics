@@ -1,4 +1,4 @@
-// Day 3: sum of all elements of a large vector (reduction).
+// Sum of all elements of a large vector (reduction).
 // Each block reduces its part to one partial sum; the CPU adds the partial sums at the end.
 #include <chrono>
 #include <cmath>
@@ -6,24 +6,37 @@
 
 constexpr int THREADS = 256;  // threads per block (a power of two)
 
-// TODO (day 3), version 1: tree reduction in shared memory.
-//   - Each thread loads one element into shared memory s[threadIdx.x] (0 if past the end of the vector).
-//   - __syncthreads();
-//   - In a loop, halve the number of active threads each step: for (stride = blockDim.x / 2; stride > 0; stride /= 2)
-//       if (threadIdx.x < stride) s[threadIdx.x] += s[threadIdx.x + stride];
-//       __syncthreads();
-//   - Thread 0 writes s[0] to partial[blockIdx.x].
+// Version 1: each thread loads one element into shared memory, then the block adds them in pairs (tree reduction).
 __global__ void reduce_v1(const float* in, float* partial, int n) {
     extern __shared__ float s[];
-    // write your code here
+    int i = blockDim.x * blockIdx.x + threadIdx.x;
+    s[threadIdx.x] = (i<n) ? in[i] : 0;
+    __syncthreads();
+
+    for (int stride = blockDim.x / 2 ; stride > 0; stride /= 2){
+        if (threadIdx.x < stride)
+          s[threadIdx.x] += s[threadIdx.x + stride];
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) partial[blockIdx.x] = s[0];
 }
 
-// TODO (day 3), version 2: same idea, but each thread first adds TWO elements while loading
-// (in[i] + in[i + blockDim.x], where i = blockIdx.x * blockDim.x * 2 + threadIdx.x).
-// Half the blocks are launched, so no thread sits idle in the first step.
+// Version 2: each thread adds two elements while loading, so half the blocks are launched
+// and no thread sits idle in the first step.
 __global__ void reduce_v2(const float* in, float* partial, int n) {
     extern __shared__ float s[];
-    // write your code here
+    int i = blockIdx.x * blockDim.x * 2 + threadIdx.x;  // first of this thread's two elements
+    float x = (i < n) ? in[i] : 0;
+    if (i + blockDim.x < n) x += in[i + blockDim.x];    // add the second one, if it exists
+    s[threadIdx.x] = x;
+    __syncthreads();
+
+    for (int stride = blockDim.x / 2; stride > 0; stride /= 2) {
+        if (threadIdx.x < stride)
+            s[threadIdx.x] += s[threadIdx.x + stride];
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) partial[blockIdx.x] = s[0];
 }
 
 template <typename Kernel>

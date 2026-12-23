@@ -1,4 +1,4 @@
-// Day 4: square matrix multiplication C = A * B (n x n, row-major, float).
+// Square matrix multiplication C = A * B (n x n, row-major, float).
 // Compares a naive kernel, a tiled kernel (shared memory) and cuBLAS, NVIDIA's library.
 #include <chrono>
 #include <cmath>
@@ -7,21 +7,37 @@
 
 constexpr int TILE = 16;  // the block is TILE x TILE threads
 
-// TODO (day 4), naive version: each thread computes one element C[row][col].
-//   row = blockIdx.y * blockDim.y + threadIdx.y;  col = blockIdx.x * blockDim.x + threadIdx.x;
-//   if (row < n && col < n): sum over k of A[row * n + k] * B[k * n + col], then write C[row * n + col].
+// Naive version: each thread computes one element of C, reading everything from global memory.
 __global__ void matmul_naive(const float* A, const float* B, float* C, int n) {
-    // write your code here
+    int row = blockIdx.y * blockDim.y + threadIdx.y;
+    int col = blockIdx.x * blockDim.x + threadIdx.x;
+    if (row < n && col < n) {
+        float sum = 0;
+        for (int k = 0; k < n; ++k)
+            sum += A[row * n + k] * B[k * n + col];
+        C[row * n + col] = sum;
+    }
 }
 
-// TODO (day 4), tiled version: the block loads a TILE x TILE piece of A and of B into shared memory,
-// every thread uses those pieces, and the block moves to the next piece (n / TILE steps, rounded up).
-//   __shared__ float As[TILE][TILE], Bs[TILE][TILE];
-//   for each tile t: load As[ty][tx] = A[row][t*TILE + tx] and Bs[ty][tx] = B[t*TILE + ty][col] (0 outside the matrix)
-//                    __syncthreads(); add the TILE products; __syncthreads();
-//   At the end, if row < n && col < n, write C[row * n + col].
+// Tiled version: the block copies one tile of A and one of B into shared memory, all its threads use them,
+// and then the block moves on to the next tile. Each value is read from global memory once per block.
 __global__ void matmul_tiled(const float* A, const float* B, float* C, int n) {
-    // write your code here
+    __shared__ float As[TILE][TILE], Bs[TILE][TILE];
+    int tx = threadIdx.x, ty = threadIdx.y;
+    int row = blockIdx.y * TILE + ty;
+    int col = blockIdx.x * TILE + tx;
+    float sum = 0;
+
+    for (int t = 0; t < (n + TILE - 1) / TILE; ++t) {
+        int p = t * TILE;  // where this tile starts
+        As[ty][tx] = (row < n && p + tx < n) ? A[row * n + p + tx] : 0;
+        Bs[ty][tx] = (col < n && p + ty < n) ? B[(p + ty) * n + col] : 0;
+        __syncthreads();   // wait until the tiles are complete
+        for (int k = 0; k < TILE; ++k)
+            sum += As[ty][k] * Bs[k][tx];
+        __syncthreads();   // wait until everyone has finished reading
+    }
+    if (row < n && col < n) C[row * n + col] = sum;
 }
 
 template <typename Kernel>
